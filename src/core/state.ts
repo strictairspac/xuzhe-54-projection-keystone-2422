@@ -1,6 +1,6 @@
 import { fields, seedRecords } from '../domain/records'
 import { controls } from '../domain/controls'
-import { readState, writeState } from './storage'
+import { readState, writeState, WORKSPACE_KEY } from './storage'
 import { evaluate } from '../domain/analysis'
 import { validateFields } from './validation'
 import type { Item, Parameters, Role, Snapshot, State } from './types'
@@ -8,6 +8,18 @@ import type { Item, Parameters, Role, Snapshot, State } from './types'
 export function createWorkspace() {
   let current: State = readState() ?? { items: structuredClone(seedRecords), runs: [], handoffs: [], role: 'operator' }
   const observers = new Set<() => void>()
+
+  // 同一台电脑的多个页面共享站点存储：其他标签页写入后，本页即时刷新内存状态。
+  if (typeof window !== 'undefined') {
+    window.addEventListener('storage', event => {
+      if (event.key !== WORKSPACE_KEY) return
+      const next = readState()
+      if (next) {
+        current = next
+        for (const refresh of observers) refresh()
+      }
+    })
+  }
 
   function commit(next: State) {
     const error = writeState(next)
@@ -33,6 +45,17 @@ export function createWorkspace() {
       if (error) return error
       if (!item.id) return commit({ ...current, items: [...current.items, { ...item, id: crypto.randomUUID() }] })
       return commit({ ...current, items: current.items.map(existing => existing.id === item.id ? item : existing) })
+    },
+    /** 协同合角定稿等内部流程按固定 id 幂等写入/更新一条记录。 */
+    upsert(source: Item) {
+      const item = { ...source, name: source.name.trim(), group: source.group.trim(), values: { ...source.values } }
+      if (!item.id || !item.name || !item.group) return '协同定稿记录缺少标识或名称。'
+      return commit({
+        ...current,
+        items: current.items.some(existing => existing.id === item.id)
+          ? current.items.map(existing => existing.id === item.id ? item : existing)
+          : [...current.items, item],
+      })
     },
     remove(id: string) {
       if (current.role !== 'operator') return '当前身份仅可查看原始记录。'

@@ -2,18 +2,23 @@
 import { computed, ref } from 'vue'
 import { meta } from '../core/workspace'
 import { controls, scenarios } from '../domain/controls'
+import { serializeQuad } from '../domain/pairGeometry'
 import { useWorkspace, workspace } from '../store'
+import { usePairDoc } from '../pair/pairStore'
 import FieldInput from '../components/FieldInput.vue'
 import ResultPanel from '../components/ResultPanel.vue'
 import ScenarioPicker from '../components/ScenarioPicker.vue'
 import SectionHead from '../components/SectionHead.vue'
 
 const app = useWorkspace()
+const pairDoc = usePairDoc()
 const scenarioIndex = ref(0)
 const values = ref({ ...scenarios[0].values })
 const excluded = ref<string[]>([])
 const error = ref('')
 const run = computed(() => app.state.runs[0])
+const pairFinal = computed(() => pairDoc.value.session.finalized)
+const pairCoords = computed(() => pairFinal.value ? serializeQuad(pairFinal.value.points) : '')
 function choose(index: number) {
   scenarioIndex.value = index
   values.value = { ...scenarios[index].values }
@@ -30,7 +35,17 @@ function submit() {
 
 <template>
   <main>
-    <SectionHead :title="meta.modules[2]" hint="选择方案与输入记录，生成可以复核的结果。" />
+    <SectionHead :title="meta.modules[2]" hint="选择方案与输入记录，生成可以复核的结果。">
+      <RouterLink class="app-link" to="/pair" data-testid="workbench-pair-entry">双人合角 · 两页协同 →</RouterLink>
+    </SectionHead>
+    <section v-if="pairFinal" class="panel pair-final-banner" data-testid="workbench-pair-banner">
+      <div>
+        <h2>双人合角已定稿</h2>
+        <p>甲、乙两个页面已共用同一组新坐标试校；该四角已写入「四角标记册」的 <strong>双人合角定稿（PAIR-FINAL）</strong> 记录，勾选后即可在此演算。</p>
+        <code data-testid="workbench-pair-coords">{{ pairCoords }}</code>
+      </div>
+      <RouterLink class="app-link" to="/pair">回到双人合角页</RouterLink>
+    </section>
     <div class="work-grid">
       <form class="panel" novalidate @submit.prevent="submit">
         <h2>演算方案</h2><ScenarioPicker :active="scenarioIndex" @choose="choose" />

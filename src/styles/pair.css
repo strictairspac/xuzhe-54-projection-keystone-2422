@@ -1,0 +1,28 @@
+/* 双人合角协同页的全局补充样式（组件内部样式均为 scoped）。 */
+.pair-page .side-switch:focus-visible,
+.pair-page .source-choice:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.pair-page input[type='number']::-webkit-outer-spin-button,
+.pair-page input[type='number']::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+.pair-page input[type='number'] {
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+
+.pair-page .el-button.app-button {
+  margin-left: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pair-page * {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
